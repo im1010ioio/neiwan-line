@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Train } from "../src/domain/types";
-import snapshot from "../public/data/metro.json";
+import { createMetroFixture } from "./helpers/metro-fixture";
 
 const mocks = vi.hoisted(() => ({ loadDay: vi.fn(), loadMetro: vi.fn() }));
 vi.mock("../src/data-loader", () => ({ createDayLoader: () => mocks.loadDay }));
@@ -52,14 +52,17 @@ it("其他機捷目的地仍須通過班表健康檢查", async () => {
 });
 
 it("沒有適用期間且超過七天未更新的機捷班表在查詢端停止使用", async () => {
-    mocks.loadMetro.mockResolvedValue({ ...snapshot, generatedAt: "2026-09-14T12:00:00+08:00", validity: undefined, future: undefined });
+    mocks.loadMetro.mockResolvedValue({
+        ...createMetroFixture(),
+        generatedAt: "2026-09-14T12:00:00+08:00",
+        validity: undefined,
+    });
     const result = await query("tra:1208", "tymc:A12", []);
     expect(result).toMatchObject({ status: "missing", metro: { usable: false, text: expect.stringContaining("超過 7 天") } });
     expect(result.journeys).toBeUndefined();
 });
 
 it("機捷可搭乘車次使用已載入的班表，不重新取得資料", async () => {
-    const { createMetroFixture } = await import("./helpers/metro-fixture");
     const metro = createMetroFixture();
     metro.generatedAt = `${date}T04:30:00+08:00`;
     metro.validity = { from: date, through: date };
